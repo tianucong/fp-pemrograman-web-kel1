@@ -1,5 +1,6 @@
 <?php
-require_once __DIR__ . '/../config/database.php';   // harus menyediakan $pdo (objek PDO)
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../services/currency.php';
 if (session_status() === PHP_SESSION_NONE) session_start();
 
 $restaurantId = filter_input(INPUT_GET, 'restaurant_id', FILTER_VALIDATE_INT);
@@ -19,6 +20,9 @@ if (!$restaurant) {
 $stmt = $pdo->prepare('SELECT * FROM menus WHERE restaurant_id = ? ORDER BY created_at DESC');
 $stmt->execute([$restaurantId]);
 $menus = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$rates = getExchangeRates($pdo);
+$cur = strtoupper($_GET['cur'] ?? 'IDR');
+if (!in_array($cur, SUPPORTED_CURRENCIES, true)) $cur = 'IDR';
 
 $isOwner = !empty($_SESSION['user_id']) && (
     ($_SESSION['role'] ?? '') === 'admin' ||
@@ -34,6 +38,20 @@ include __DIR__ . '/../includes/header.php';
     <h1 class="text-2xl font-bold">Menu <?= htmlspecialchars($restaurant['name']) ?></h1>
     <p class="text-sm text-gray-500"><?= count($menus) ?> menu</p>
   </div>
+  <form method="get" class="flex items-center gap-2 text-sm mb-6">
+    <input type="hidden" name="restaurant_id" value="<?= $restaurantId ?>">
+    <label for="cur" class="text-gray-500">Tampilkan harga dalam</label>
+    <select id="cur" name="cur" onchange="this.form.submit()"
+            class="rounded border px-2 py-1 focus:outline-none focus:ring-2 focus:ring-orange-400">
+        <option value="IDR">IDR (Rupiah)</option>
+        <?php foreach (SUPPORTED_CURRENCIES as $c): ?>
+        <option value="<?= $c ?>" <?= $c === $cur ? 'selected' : '' ?>><?= $c ?></option>
+        <?php endforeach; ?>
+    </select>
+    <?php if ($cur !== 'IDR' && !$rates): ?>
+        <span class="text-red-600">Kurs sedang tidak tersedia.</span>
+    <?php endif; ?>
+  </form>
   <?php if ($isOwner): ?>
     <a href="<?= BASE_URL ?>/menus/create.php?restaurant_id=<?= $restaurantId ?>"
        class="px-4 py-2 rounded bg-orange-600 text-white hover:bg-orange-500">+ Tambah Menu</a>
@@ -66,8 +84,12 @@ include __DIR__ . '/../includes/header.php';
           <p class="mt-3 text-lg font-bold text-orange-600">
             Rp <?= number_format((int) $m['price_idr'], 0, ',', '.') ?>
           </p>
-          <!-- TODO issue kurs: tampilkan konversi mata uang di sini -->
-
+          <?php if ($cur !== 'IDR'): ?>
+            <?php $conv = convertFromIdr((int) $m['price_idr'], $cur, $rates); ?>
+            <p class="text-sm text-gray-500">
+                ≈ <?= $conv !== null ? htmlspecialchars(formatForeign($conv, $cur)) : 'kurs tidak tersedia' ?>
+            </p>
+          <?php endif; ?>
           <?php if ($isOwner): ?>
             <div class="mt-4 flex gap-2 text-sm">
               <a href="<?= BASE_URL ?>/menus/edit.php?id=<?= (int) $m['id'] ?>"
