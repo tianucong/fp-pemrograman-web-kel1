@@ -20,9 +20,9 @@ if (!$restaurant) {
 $stmt = $pdo->prepare('SELECT * FROM menus WHERE restaurant_id = ? ORDER BY created_at DESC');
 $stmt->execute([$restaurantId]);
 $menus = $stmt->fetchAll(PDO::FETCH_ASSOC);
-$rates = getExchangeRates($pdo);
 $cur = strtoupper($_GET['cur'] ?? 'IDR');
 if (!in_array($cur, SUPPORTED_CURRENCIES, true)) $cur = 'IDR';
+$rates = $cur !== 'IDR' ? getExchangeRates($pdo) : [];
 
 $isOwner = !empty($_SESSION['user_id']) && (
     ($_SESSION['role'] ?? '') === 'admin' ||
@@ -45,7 +45,7 @@ include __DIR__ . '/../includes/header.php';
     <h1 class="text-2xl font-bold">Menu <?= htmlspecialchars($restaurant['name']) ?></h1>
     <p class="text-sm text-gray-500"><?= count($menus) ?> menu</p>
   </div>
-  <form method="get" class="flex items-center gap-2 text-sm mb-6">
+  <form method="get" class="flex items-center gap-2 text-sm">
     <input type="hidden" name="restaurant_id" value="<?= $restaurantId ?>">
     <label for="cur" class="text-gray-500">Tampilkan harga dalam</label>
     <select id="cur" name="cur" onchange="this.form.submit()"
