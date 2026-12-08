@@ -24,6 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit('Token CSRF tidak valid.');
     }
 
+    $_POST = array_map(fn($v) => is_scalar($v) ? $v : '', $_POST);
     [$data, $errors] = validateMenuInput($_POST);
     $old = array_merge($menu, $_POST, ['is_available' => $data['is_available']]);
 

@@ -9,7 +9,6 @@ if (empty($_SESSION['user_id'])) {
 }
 
 $restaurantId = filter_var($_GET['restaurant_id'] ?? $_POST['restaurant_id'] ?? null, FILTER_VALIDATE_INT);
-    ?: filter_var($_POST['restaurant_id'] ?? null, FILTER_VALIDATE_INT);
 $restaurant = $restaurantId ? canManageRestaurant($pdo, $restaurantId) : null;
 if (!$restaurant) {
     http_response_code(403);
@@ -24,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         http_response_code(419);
         exit('Token CSRF tidak valid.');
     }
-
+    $_POST = array_map(fn($v) => is_scalar($v) ? $v : '', $_POST);
     [$data, $errors] = validateMenuInput($_POST);
     $old = $_POST + ['is_available' => 0];
 
@@ -47,13 +46,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $pageTitle = 'Tambah Menu';
 include __DIR__ . '/../includes/header.php';
 ?>
-
-<?php if (!empty($_SESSION['flash'])): ?>
-  <div class="mb-4 rounded border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-700">
-    <?= htmlspecialchars($_SESSION['flash']) ?>
-  </div>
-  <?php unset($_SESSION['flash']); ?>
-<?php endif; ?>
 
 <div class="max-w-xl mx-auto">
   <a href="<?= BASE_URL ?>/menus/index.php?restaurant_id=<?= (int) $restaurant['id'] ?>"
