@@ -9,7 +9,6 @@ if (empty($_SESSION['user_id'])) {
 }
 
 $restaurantId = filter_var($_GET['restaurant_id'] ?? $_POST['restaurant_id'] ?? null, FILTER_VALIDATE_INT);
-    ?: filter_var($_POST['restaurant_id'] ?? null, FILTER_VALIDATE_INT);
 $restaurant = $restaurantId ? canManageRestaurant($pdo, $restaurantId) : null;
 if (!$restaurant) {
     http_response_code(403);
