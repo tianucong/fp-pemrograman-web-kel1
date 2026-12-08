@@ -40,3 +40,23 @@ function validateMenuInput(array $in): array
     ];
     return [$data, $errors];
 }
+
+function findManageableMenu(PDO $pdo, int $menuId): ?array
+{
+    if (empty($_SESSION['user_id'])) return null;
+
+    $sql = 'SELECT m.*, r.name AS restaurant_name
+            FROM menus m
+            JOIN restaurants r ON r.id = m.restaurant_id
+            WHERE m.id = ?';
+    $params = [$menuId];
+
+    if (($_SESSION['role'] ?? '') !== 'admin') {
+        $sql .= ' AND r.user_id = ?';
+        $params[] = (int) $_SESSION['user_id'];
+    }
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+}

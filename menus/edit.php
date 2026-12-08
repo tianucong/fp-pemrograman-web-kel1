@@ -1,0 +1,107 @@
+<?php
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/menu_helpers.php';
+if (session_status() === PHP_SESSION_NONE) session_start();
+
+if (empty($_SESSION['user_id'])) {
+    header('Location: ' . BASE_URL . '/auth/login.php');
+    exit;
+}
+
+$menuId = filter_var($_GET['id'] ?? $_POST['id'] ?? null, FILTER_VALIDATE_INT);
+$menu   = $menuId ? findManageableMenu($pdo, $menuId) : null;
+if (!$menu) {
+    http_response_code(404);
+    exit('Menu tidak ditemukan.');
+}
+
+$errors = [];
+$old = $menu;
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (function_exists('csrf_verify') && !csrf_verify()) {
+        http_response_code(419);
+        exit('Token CSRF tidak valid.');
+    }
+
+    [$data, $errors] = validateMenuInput($_POST);
+    $old = array_merge($menu, $_POST, ['is_available' => $data['is_available']]);
+
+    if (!$errors) {
+        // restaurant_id sengaja TIDAK diubah: menu tidak bisa dipindah ke restoran lain
+        $stmt = $pdo->prepare(
+            'UPDATE menus SET name = ?, description = ?, price_idr = ?, is_available = ?
+             WHERE id = ?'
+        );
+        $stmt->execute([
+            $data['name'], $data['description'], $data['price_idr'],
+            $data['is_available'], $menu['id'],
+        ]);
+
+        $_SESSION['flash'] = 'Menu berhasil diperbarui.';
+        header('Location: ' . BASE_URL . '/menus/index.php?restaurant_id=' . $menu['restaurant_id']);
+        exit;
+    }
+}
+
+$pageTitle = 'Edit Menu';
+include __DIR__ . '/../includes/header.php';
+?>
+
+<div class="max-w-xl mx-auto">
+  <a href="<?= BASE_URL ?>/menus/index.php?restaurant_id=<?= (int) $menu['restaurant_id'] ?>"
+     class="text-sm text-gray-500 hover:text-orange-600">&larr; Kembali ke menu</a>
+  <h1 class="mt-2 text-2xl font-bold">Edit Menu</h1>
+  <p class="text-sm text-gray-500 mb-6"><?= htmlspecialchars($menu['restaurant_name']) ?></p>
+
+  <form method="post" class="bg-white border rounded-lg shadow-sm p-6 space-y-5" novalidate>
+    <input type="hidden" name="id" value="<?= (int) $menu['id'] ?>">
+    <?php if (function_exists('csrf_field')) echo csrf_field(); ?>
+
+    <div>
+      <label class="block text-sm font-medium mb-1" for="name">Nama menu</label>
+      <input id="name" name="name" maxlength="150" required
+             value="<?= htmlspecialchars($old['name']) ?>"
+             class="w-full rounded border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-400
+                    <?= isset($errors['name']) ? 'border-red-400' : '' ?>">
+      <?php if (isset($errors['name'])): ?>
+        <p class="mt-1 text-sm text-red-600"><?= $errors['name'] ?></p>
+      <?php endif; ?>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium mb-1" for="description">Deskripsi</label>
+      <textarea id="description" name="description" rows="3" maxlength="255"
+                class="w-full rounded border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-400
+                       <?= isset($errors['description']) ? 'border-red-400' : '' ?>"><?= htmlspecialchars($old['description'] ?? '') ?></textarea>
+      <?php if (isset($errors['description'])): ?>
+        <p class="mt-1 text-sm text-red-600"><?= $errors['description'] ?></p>
+      <?php endif; ?>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium mb-1" for="price_idr">Harga (Rp)</label>
+      <input id="price_idr" name="price_idr" type="number" min="0" step="1" required
+             value="<?= htmlspecialchars((string) $old['price_idr']) ?>"
+             class="w-full rounded border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-400
+                    <?= isset($errors['price_idr']) ? 'border-red-400' : '' ?>">
+      <?php if (isset($errors['price_idr'])): ?>
+        <p class="mt-1 text-sm text-red-600"><?= $errors['price_idr'] ?></p>
+      <?php endif; ?>
+    </div>
+
+    <label class="flex items-center gap-2 text-sm">
+      <input type="checkbox" name="is_available" value="1" <?= !empty($old['is_available']) ? 'checked' : '' ?>
+             class="rounded border-gray-300 text-orange-600 focus:ring-orange-400">
+      Menu tersedia
+    </label>
+
+    <div class="flex gap-3 pt-2">
+      <button class="px-4 py-2 rounded bg-orange-600 text-white hover:bg-orange-500">Simpan perubahan</button>
+      <a href="<?= BASE_URL ?>/menus/index.php?restaurant_id=<?= (int) $menu['restaurant_id'] ?>"
+         class="px-4 py-2 rounded border hover:bg-gray-50">Batal</a>
+    </div>
+  </form>
+</div>
+
+<?php include __DIR__ . '/../includes/footer.php'; ?>
