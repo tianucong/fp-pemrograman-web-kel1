@@ -1,0 +1,13 @@
+# Foto upload (folder tetap ada lewat .gitkeep)
+uploads/*
+!uploads/.gitkeep
+
+# Lain-lain
+.env
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Config rahasia
+config/database.php
