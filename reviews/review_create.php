@@ -1,45 +1,33 @@
 <?php
-require_once __DIR__ . '/../config.php';
-require_once __DIR__ . '/../auth.php';
-require_once __DIR__ . '/../functions.php';
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/review_helpers.php';
 require_login();
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header("Location: ../dev_login.php");
-    exit;
+// hanya boleh lewat form (POST) dan tokennya harus cocok
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrf_verify()) {
+    http_response_code(403);
+    die('Akses ditolak.');
 }
-check_csrf();
 
 $restaurant_id = (int)($_POST['restaurant_id'] ?? 0);
 $rating        = (int)($_POST['rating'] ?? 0);
 $comment       = trim((string)($_POST['comment'] ?? ''));
-$user_id       = (int)$_SESSION['user_id'];
-
-if ($restaurant_id <= 0) {
-    set_flash("Restoran tidak valid.");
-    header("Location: ../reviews.php");
-    exit;
-}
+$user_id       = $_SESSION['user_id']; // dari session, bukan dari form
 
 $error = validate_review($rating, $comment);
 if ($error) {
-    set_flash($error);
+    $_SESSION['flash'] = $error;
 } else {
     try {
-        $stmt = mysqli_prepare($conn, "INSERT INTO reviews (user_id, restaurant_id, rating, comment) VALUES (?, ?, ?, ?)");
-        mysqli_stmt_bind_param($stmt, "iiis", $user_id, $restaurant_id, $rating, $comment);
-        mysqli_stmt_execute($stmt);
-        set_flash("Review ditambahkan.");
-    } catch (mysqli_sql_exception $e) {
-        if ($e->getCode() === 1062) {
-            set_flash("Kamu sudah mereview restoran ini.");
-        } elseif ($e->getCode() === 1452) {
-            set_flash("Restoran tidak ditemukan.");
-        } else {
-            set_flash("Gagal menyimpan review.");
-        }
+        $stmt = $pdo->prepare('INSERT INTO reviews (user_id, restaurant_id, rating, comment) VALUES (?, ?, ?, ?)');
+        $stmt->execute([$user_id, $restaurant_id, $rating, $comment]);
+        $_SESSION['flash'] = 'Review ditambahkan.';
+    } catch (PDOException $e) {
+        // gagal kalau sudah pernah review, atau restorannya tidak ada
+        $_SESSION['flash'] = 'Gagal. Mungkin kamu sudah mereview restoran ini.';
     }
 }
 
-header("Location: ../reviews.php?restaurant_id=" . $restaurant_id);
+header('Location: reviews.php?restaurant_id=' . $restaurant_id);
 exit;

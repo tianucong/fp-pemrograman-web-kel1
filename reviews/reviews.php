@@ -1,92 +1,90 @@
 <?php
-require_once __DIR__ . '/config.php';
-require_once __DIR__ . '/auth.php';
-require_once __DIR__ . '/functions.php';
-require_once __DIR__ . '/services/weather.php';
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/review_helpers.php';
+require_once __DIR__ . '/../services/weather.php';
 
 $restaurant_id = (int)($_GET['restaurant_id'] ?? 0);
 
-$stmt = mysqli_prepare($conn, "SELECT * FROM restaurants WHERE id = ?");
-mysqli_stmt_bind_param($stmt, "i", $restaurant_id);
-mysqli_stmt_execute($stmt);
-$restaurant = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+$stmt = $pdo->prepare('SELECT * FROM restaurants WHERE id = ?');
+$stmt->execute([$restaurant_id]);
+$restaurant = $stmt->fetch();
+if (!$restaurant) die('Restoran tidak ditemukan.');
 
-if (!$restaurant) {
-    http_response_code(404);
-    die("Restoran tidak ditemukan.");
-}
-
-// READ: review + nama penulisnya (relasi ke users)
-$stmt = mysqli_prepare($conn, "SELECT r.*, u.name AS user_name
+$stmt = $pdo->prepare('SELECT r.*, u.name AS user_name
     FROM reviews r JOIN users u ON u.id = r.user_id
-    WHERE r.restaurant_id = ? ORDER BY r.id DESC");
-mysqli_stmt_bind_param($stmt, "i", $restaurant_id);
-mysqli_stmt_execute($stmt);
-$reviews = mysqli_fetch_all(mysqli_stmt_get_result($stmt), MYSQLI_ASSOC);
+    WHERE r.restaurant_id = ? ORDER BY r.id DESC');
+$stmt->execute([$restaurant_id]);
+$reviews = $stmt->fetchAll();
 
-$average = $reviews ? round(array_sum(array_column($reviews, 'rating')) / count($reviews), 1) : 0;
-$already = is_logged() && in_array((int)$_SESSION['user_id'], array_map('intval', array_column($reviews, 'user_id')), true);
+$total = 0;
+$already = false;
+foreach ($reviews as $r) {
+    $total += $r['rating'];
+    if (is_logged() && $r['user_id'] == $_SESSION['user_id']) $already = true;
+}
+$average = $reviews ? round($total / count($reviews), 1) : 0;
 $weather = get_weather($restaurant['latitude'], $restaurant['longitude']);
-$msg     = get_flash();
 
-$title = $restaurant['name'];
-include __DIR__ . '/navbar.php';
+$pageTitle = $restaurant['name'];
+include __DIR__ . '/../includes/header.php';
 ?>
-<div class="max-w-3xl mx-auto px-4 py-8 space-y-6">
+<div class="max-w-3xl mx-auto space-y-6">
+  <?php if (!empty($_SESSION['flash'])): ?>
+    <div class="bg-amber-50 text-sm p-3 rounded"><?= h($_SESSION['flash']) ?></div>
+    <?php unset($_SESSION['flash']); ?>
+  <?php endif; ?>
+
   <div>
-    <h1 class="text-2xl font-semibold"><?= h($restaurant['name']) ?></h1>
-    <p class="text-stone-500 text-sm"><?= h($restaurant['address']) ?></p>
-    <p class="text-sm mt-1">Rating: <?= $average ?> / 5 (<?= count($reviews) ?> review)</p>
+    <h1 class="text-2xl font-bold"><?= h($restaurant['name']) ?></h1>
+    <p class="text-gray-500 text-sm"><?= h($restaurant['address']) ?></p>
+    <p class="text-sm">Rating: <?= $average ?> / 5 (<?= count($reviews) ?> review)</p>
     <p class="text-sm">
       <?php if ($weather): ?>
-        Cuaca: <?= h($weather['kondisi']) ?>, <?= h($weather['suhu']) ?> &deg;C
-        (<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" class="underline">Open-Meteo</a>)
+        Cuaca: <?= h($weather['kondisi']) ?>, <?= $weather['suhu'] ?> &deg;C
+        (<a href="https://open-meteo.com/" class="underline">Open-Meteo</a>)
       <?php else: ?>
         Cuaca tidak tersedia.
       <?php endif; ?>
     </p>
+    <?php if (is_logged()): ?>
+      <form method="POST" action="favorites.php" class="mt-2">
+        <?= csrf_field() ?>
+        <input type="hidden" name="restaurant_id" value="<?= $restaurant_id ?>">
+        <button name="action" value="add" class="px-3 py-1.5 rounded border text-sm">Simpan ke favorit</button>
+      </form>
+    <?php endif; ?>
   </div>
 
-  <?php if ($msg): ?>
-    <div class="bg-amber-50 text-sm p-3 rounded"><?= h($msg) ?></div>
-  <?php endif; ?>
-
-  <?php if (!is_logged()): ?>
-    <p class="text-sm">Masuk dulu untuk menulis review.</p>
-  <?php elseif (!$already): ?>
-    <form method="POST" action="reviews/create.php" class="space-y-3 border border-stone-200 rounded p-4">
+  <?php if (is_logged() && !$already): ?>
+    <form method="POST" action="review_create.php" class="space-y-3 bg-white border rounded p-4">
       <?= csrf_field() ?>
       <input type="hidden" name="restaurant_id" value="<?= $restaurant_id ?>">
-      <select name="rating" required class="border border-stone-300 rounded px-3 py-2 text-sm">
-        <?php for ($i = 5; $i >= 1; $i--): ?>
-          <option value="<?= $i ?>"><?= $i ?> bintang</option>
-        <?php endfor; ?>
+      <select name="rating" class="border rounded px-3 py-2 text-sm">
+        <?php for ($i = 5; $i >= 1; $i--): ?><option value="<?= $i ?>"><?= $i ?> bintang</option><?php endfor; ?>
       </select>
-      <textarea name="comment" rows="3" required minlength="3" maxlength="1000" placeholder="Tulis ulasanmu" class="w-full border border-stone-300 rounded px-3 py-2 text-sm"></textarea>
-      <button type="submit" class="bg-stone-800 text-white px-4 py-2 rounded text-sm">Kirim</button>
+      <textarea name="comment" rows="3" required minlength="3" maxlength="1000" placeholder="Tulis ulasanmu" class="w-full border rounded px-3 py-2 text-sm"></textarea>
+      <button class="bg-orange-600 text-white px-4 py-2 rounded text-sm">Kirim</button>
     </form>
   <?php endif; ?>
 
   <?php foreach ($reviews as $r): ?>
-    <div class="border-b border-stone-200 pb-3 text-sm">
+    <div class="border-b pb-3 text-sm">
       <div class="font-medium"><?= h($r['user_name']) ?> · <?= (int)$r['rating'] ?>/5</div>
-      <p><?= nl2br(h($r['comment'])) ?></p>
+      <p><?= h($r['comment']) ?></p>
       <?php if (can_manage($r['user_id'])): ?>
         <div class="flex gap-3 mt-1">
-          <a href="reviews/edit.php?id=<?= (int)$r['id'] ?>" class="underline">Ubah</a>
-          <form method="POST" action="reviews/delete.php" onsubmit="return confirm('Hapus review ini?')">
+          <a href="review_edit.php?id=<?= (int)$r['id'] ?>" class="underline">Ubah</a>
+          <form method="POST" action="review_delete.php" onsubmit="return confirm('Hapus review ini?')">
             <?= csrf_field() ?>
             <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
-            <button type="submit" class="text-red-600 underline">Hapus</button>
+            <button class="text-red-600 underline">Hapus</button>
           </form>
         </div>
       <?php endif; ?>
     </div>
   <?php endforeach; ?>
 
-  <?php if (!$reviews): ?>
-    <p class="text-stone-500 text-sm">Belum ada review.</p>
-  <?php endif; ?>
+  <?php if (!$reviews): ?><p class="text-gray-500 text-sm">Belum ada review.</p><?php endif; ?>
 </div>
-</body>
-</html>
+<?php include __DIR__ . '/../includes/footer.php'; ?>
