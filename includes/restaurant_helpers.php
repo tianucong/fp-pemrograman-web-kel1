@@ -1,7 +1,7 @@
 <?php
-// Fungsi bantu khusus modul restoran (dipakai create.php dan edit.php).
+// Fungsi bantu khusus modul restoran (dipakai create.php, edit.php, dan api/restaurants.php).
 
-// Validasi input form restoran. Mengembalikan [data_bersih, daftar_error].
+// Validasi input restoran. Mengembalikan [data_bersih, daftar_error].
 function validateRestaurantInput(array $in, PDO $pdo): array
 {
     $errors = [];
@@ -31,10 +31,47 @@ function validateRestaurantInput(array $in, PDO $pdo): array
         $errors['category_id'] = 'Pilih kategori yang valid.';
     }
 
+    // Koordinat peta: opsional, tapi kalau diisi harus lengkap (latitude DAN longitude)
+    $lat = restaurantCoordinate($in['latitude'] ?? null, -90, 90);
+    $lng = restaurantCoordinate($in['longitude'] ?? null, -180, 180);
+    if ($lat === false || $lng === false) {
+        $errors['location'] = 'Koordinat lokasi tidak valid.';
+        $lat = $lng = null;
+    } elseif (($lat === null) !== ($lng === null)) {
+        $errors['location'] = 'Latitude dan longitude harus diisi berpasangan.';
+        $lat = $lng = null;
+    }
+
     return [
-        ['name' => $name, 'address' => $address, 'description' => $desc, 'category_id' => (int) $catId],
+        [
+            'name' => $name,
+            'address' => $address,
+            'description' => $desc,
+            'category_id' => (int) $catId,
+            'latitude' => $lat,
+            'longitude' => $lng,
+        ],
         $errors,
     ];
+}
+
+// Ubah input koordinat jadi angka. Hasil: null = kosong, false = tidak valid, selain itu float.
+function restaurantCoordinate($value, float $min, float $max)
+{
+    if (is_string($value)) {
+        $value = trim($value);
+    }
+    if ($value === null || $value === '') {
+        return null;
+    }
+    if (!is_int($value) && !is_float($value) && !(is_string($value) && is_numeric($value))) {
+        return false;
+    }
+    $f = (float) $value;
+    if (!is_finite($f) || $f < $min || $f > $max) {
+        return false;
+    }
+    return round($f, 7);
 }
 
 // Apakah user yang sedang login boleh mengubah/menghapus restoran milik $ownerId?

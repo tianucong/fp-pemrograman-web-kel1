@@ -3,6 +3,7 @@ require_once __DIR__ . '/../config/database.php';        // menyediakan $pdo
 require_once __DIR__ . '/../includes/auth_session.php';  // session + helpers (e, redirect)
 require_once __DIR__ . '/../includes/restaurant_helpers.php';
 require_once __DIR__ . '/../includes/upload_helpers.php';
+require_once __DIR__ . '/../services/geocoding.php';     // geocodeAddress() (Nominatim)
 
 if (file_exists(__DIR__ . '/../includes/auth.php'))
   require_once __DIR__ . '/../includes/auth.php';
@@ -15,7 +16,7 @@ if (empty($_SESSION['user_id'])) {
 $categories = $pdo->query('SELECT id, name FROM categories ORDER BY name')->fetchAll();
 
 $errors = [];
-$old = ['name' => '', 'address' => '', 'description' => '', 'category_id' => ''];
+$old = ['name' => '', 'address' => '', 'description' => '', 'category_id' => '', 'latitude' => null, 'longitude' => null];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (function_exists('csrf_verify') && !csrf_verify()) {
@@ -36,19 +37,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
 
   if (!$errors) {
-    $stmt = $pdo->prepare(
-      'INSERT INTO restaurants (user_id, category_id, name, address, description, image_path)
-             VALUES (?, ?, ?, ?, ?, ?)'
-    );
-    // user_id (pemilik) diambil dari SESI, bukan dari form -> tidak bisa dipalsukan
-    $stmt->execute([
-      $_SESSION['user_id'],
-      $data['category_id'],
-      $data['name'],
-      $data['address'],
-      $data['description'] ?: null,
-      $imageName,
-    ]);
+    // Titik peta kosong? Coba cari otomatis dari alamat (Nominatim). Kalau gagal, biarkan kosong.
+    if ($data['latitude'] === null) {
+      $geo = geocodeAddress($data['address']);
+      if ($geo) {
+        $data['latitude'] = $geo['lat'];
+        $data['longitude'] = $geo['lng'];
+      }
+    }
+
+    try {
+      $stmt = $pdo->prepare(
+        'INSERT INTO restaurants (user_id, category_id, name, address, description, image_path, latitude, longitude)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      );
+      // user_id (pemilik) diambil dari SESI, bukan dari form -> tidak bisa dipalsukan
+      $stmt->execute([
+        $_SESSION['user_id'],
+        $data['category_id'],
+        $data['name'],
+        $data['address'],
+        $data['description'] ?: null,
+        $imageName,
+        $data['latitude'],
+        $data['longitude'],
+      ]);
+    } catch (Throwable $e) {
+      deleteUploadedImage($imageName);   // simpan gagal -> jangan tinggalkan file foto yatim
+      throw $e;
+    }
 
     $_SESSION['flash'] = 'Restoran berhasil ditambahkan.';
     redirect('/restaurants/index.php');
@@ -99,6 +116,8 @@ include __DIR__ . '/../includes/header.php';
       <?php if (isset($errors['address'])): ?>
         <p class="mt-1 text-sm text-red-600"><?= e($errors['address']) ?></p><?php endif; ?>
     </div>
+
+    <?php include __DIR__ . '/../includes/map_picker.php'; ?>
 
     <div>
       <label class="block text-sm font-medium mb-1" for="description">Deskripsi (opsional)</label>
