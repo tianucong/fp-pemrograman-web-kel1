@@ -2,18 +2,19 @@
 require_once __DIR__ . '/../config/database.php';        // menyediakan $pdo
 require_once __DIR__ . '/../includes/auth_session.php';  // session + helpers (e, redirect)
 require_once __DIR__ . '/../includes/restaurant_helpers.php';
-if (file_exists(__DIR__ . '/../includes/auth.php')) require_once __DIR__ . '/../includes/auth.php';
+if (file_exists(__DIR__ . '/../includes/auth.php'))
+  require_once __DIR__ . '/../includes/auth.php';
 
 // Ambil id dari URL: detail.php?id=5 (harus angka)
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$id) {
-    http_response_code(400);
-    exit('Restoran tidak valid.');
+  http_response_code(400);
+  exit('Restoran tidak valid.');
 }
 
 // Restoran + nama kategori + nama pemilik (dua JOIN)
 $stmt = $pdo->prepare(
-    'SELECT r.*, c.name AS category_name, u.name AS owner_name
+  'SELECT r.*, c.name AS category_name, u.name AS owner_name
      FROM restaurants r
      JOIN categories c ON c.id = r.category_id
      JOIN users u      ON u.id = r.user_id
@@ -23,8 +24,8 @@ $stmt->execute([$id]);
 $r = $stmt->fetch();
 
 if (!$r) {
-    http_response_code(404);
-    exit('Restoran tidak ditemukan.');
+  http_response_code(404);
+  exit('Restoran tidak ditemukan.');
 }
 
 $canEdit = canEditRestaurant((int) $r['user_id']);
@@ -37,7 +38,8 @@ include __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="max-w-3xl mx-auto">
-  <a href="<?= BASE_URL ?>/restaurants/index.php" class="text-sm text-gray-500 hover:text-orange-600">&larr; Kembali ke daftar</a>
+  <a href="<?= BASE_URL ?>/restaurants/index.php" class="text-sm text-gray-500 hover:text-orange-600">&larr; Kembali ke
+    daftar</a>
 
   <?php if ($flash): ?>
     <div class="mt-4 rounded border border-green-300 bg-green-50 px-4 py-2 text-sm text-green-800"><?= e($flash) ?></div>
@@ -45,7 +47,8 @@ include __DIR__ . '/../includes/header.php';
 
   <div class="mt-4 bg-white border rounded-lg shadow-sm overflow-hidden">
     <?php if ($r['image_path']): ?>
-      <img src="<?= BASE_URL ?>/uploads/<?= e($r['image_path']) ?>" alt="<?= e($r['name']) ?>" class="h-64 w-full object-cover">
+      <img src="<?= BASE_URL ?>/uploads/<?= e($r['image_path']) ?>" alt="<?= e($r['name']) ?>"
+        class="h-64 w-full object-cover">
     <?php endif; ?>
 
     <div class="p-6">
@@ -65,13 +68,18 @@ include __DIR__ . '/../includes/header.php';
 
       <div class="mt-6 flex flex-wrap gap-3 text-sm">
         <a href="<?= BASE_URL ?>/menus/index.php?restaurant_id=<?= (int) $r['id'] ?>"
-           class="px-4 py-2 rounded bg-orange-600 text-white hover:bg-orange-500">Lihat Menu</a>
+          class="px-4 py-2 rounded bg-orange-600 text-white hover:bg-orange-500">Lihat Menu</a>
 
         <?php if ($canEdit): ?>
           <a href="<?= BASE_URL ?>/restaurants/edit.php?id=<?= (int) $r['id'] ?>"
-             class="px-4 py-2 rounded border hover:bg-gray-50">Edit</a>
-          <a href="<?= BASE_URL ?>/restaurants/delete.php?id=<?= (int) $r['id'] ?>"
-             class="px-4 py-2 rounded border border-red-300 text-red-600 hover:bg-red-50">Hapus</a>
+            class="px-4 py-2 rounded border hover:bg-gray-50">Edit</a>
+          <form method="post" action="<?= BASE_URL ?>/restaurants/delete.php"
+            onsubmit="return confirm('Hapus restoran ini beserta menu dan reviewnya?');">
+            <input type="hidden" name="id" value="<?= (int) $r['id'] ?>">
+            <?php if (function_exists('csrf_field'))
+              echo csrf_field(); ?>
+            <button class="px-4 py-2 rounded border border-red-300 text-red-600 hover:bg-red-50">Hapus</button>
+          </form>
         <?php endif; ?>
       </div>
     </div>
