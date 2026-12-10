@@ -77,5 +77,15 @@ CREATE TABLE favorites (
   FOREIGN KEY (restaurant_id) REFERENCES restaurants(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- Catatan percobaan login gagal (anti brute force), dipakai includes/login_throttle.php
+CREATE TABLE login_attempts (
+  id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  ip           VARCHAR(45)  NOT NULL,
+  email        VARCHAR(150) NOT NULL,
+  attempted_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_ip_email_time (ip, email, attempted_at),
+  INDEX idx_ip_time (ip, attempted_at)
+) ENGINE=InnoDB;
+
 INSERT INTO categories (name) VALUES
   ('Indonesia'), ('Jepang'), ('Western'), ('Kafe'), ('Seafood');
