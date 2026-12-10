@@ -5,10 +5,10 @@
 function validateRestaurantInput(array $in, PDO $pdo): array
 {
     $errors = [];
-    $name    = is_string($in['name'] ?? null)        ? trim($in['name'])        : '';
-    $address = is_string($in['address'] ?? null)     ? trim($in['address'])     : '';
-    $desc    = is_string($in['description'] ?? null) ? trim($in['description']) : '';
-    $catId   = filter_var($in['category_id'] ?? null, FILTER_VALIDATE_INT);
+    $name = is_string($in['name'] ?? null) ? trim($in['name']) : '';
+    $address = is_string($in['address'] ?? null) ? trim($in['address']) : '';
+    $desc = is_string($in['description'] ?? null) ? trim($in['description']) : '';
+    $catId = filter_var($in['category_id'] ?? null, FILTER_VALIDATE_INT);
 
     if ($name === '' || mb_strlen($name) > 150) {
         $errors['name'] = 'Nama restoran wajib diisi (maksimal 150 karakter).';
@@ -35,4 +35,13 @@ function validateRestaurantInput(array $in, PDO $pdo): array
         ['name' => $name, 'address' => $address, 'description' => $desc, 'category_id' => (int) $catId],
         $errors,
     ];
+}
+
+// Apakah user yang sedang login boleh mengubah/menghapus restoran milik $ownerId?
+// Boleh kalau dia pemiliknya atau admin.
+function canEditRestaurant(int $ownerId): bool
+{
+    if (empty($_SESSION['user_id']))
+        return false;
+    return ($_SESSION['role'] ?? '') === 'admin' || (int) $_SESSION['user_id'] === $ownerId;
 }
