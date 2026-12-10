@@ -3,6 +3,7 @@ require_once __DIR__ . '/../config/database.php';        // menyediakan $pdo
 require_once __DIR__ . '/../includes/auth_session.php';  // session + login_user() + helpers (e, redirect)
 // csrf_* ada di includes/auth.php milik Anggota C (dimuat kalau sudah ada)
 if (file_exists(__DIR__ . '/../includes/auth.php')) require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/login_throttle.php';
 
 // Sudah login? Tidak perlu login lagi.
 if (!empty($_SESSION['user_id'])) {
@@ -21,27 +22,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email    = is_string($_POST['email'] ?? null)    ? trim($_POST['email']) : '';
     $password = is_string($_POST['password'] ?? null) ? $_POST['password']    : '';
     $oldEmail = $email;
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
 
-    $stmt = $pdo->prepare('SELECT id, name, password_hash, role FROM users WHERE email = ?');
-    $stmt->execute([$email]);
-    $user = $stmt->fetch();
+    // Terlalu banyak percobaan gagal? Tolak sebelum memeriksa password sama sekali.
+    if (loginThrottleBlocked($pdo, $ip, $email)) {
+        http_response_code(429);
+        $error = 'Terlalu banyak percobaan login yang gagal. Coba lagi dalam ' . LOGIN_WINDOW_MINUTES . ' menit.';
+    }
+
+    $user = null;
+    if (!$error) {
+        $stmt = $pdo->prepare('SELECT id, name, password_hash, role FROM users WHERE email = ?');
+        $stmt->execute([$email]);
+        $user = $stmt->fetch();
+    }
 
     // Kalau email tidak ditemukan, tetap jalankan password_verify ke hash palsu
     // supaya waktu responsnya mirip (penyerang tak bisa menebak email mana yang terdaftar).
     $hash = $user['password_hash'] ?? '$2y$10$usesomesillystringforsalt.invalidinvalidinvalidinvalidinv';
 
-    if ($user && password_verify($password, $hash)) {
+    if (!$error && $user && password_verify($password, $hash)) {
         // Hash lama (cost rendah) diperbarui otomatis saat login
         if (password_needs_rehash($hash, PASSWORD_DEFAULT)) {
             $upd = $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?');
             $upd->execute([password_hash($password, PASSWORD_DEFAULT), $user['id']]);
         }
+        loginThrottleClear($pdo, $ip, $email);
         login_user($user);
         redirect('/index.php');
     }
 
     // Pesan sengaja sama untuk email salah maupun password salah
-    $error = 'Email atau password salah.';
+    if (!$error) {
+        loginThrottleFail($pdo, $ip, $email);
+        $error = 'Email atau password salah.';
+    }
 }
 
 $flash = $_SESSION['flash'] ?? '';
