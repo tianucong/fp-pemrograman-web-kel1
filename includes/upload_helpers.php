@@ -1,24 +1,17 @@
 <?php
 // Upload foto dengan validasi ketat. Dipakai create.php dan edit.php.
 
-const UPLOAD_DIR      = __DIR__ . '/../uploads/';
+const UPLOAD_DIR = __DIR__ . '/../uploads/';
 const UPLOAD_MAX_SIZE = 2 * 1024 * 1024; // 2 MB
 const UPLOAD_MAX_PIXELS = 6000;          // sisi terpanjang maksimal (cegah gambar raksasa yang menghabiskan memori)
 
 // Tipe yang diizinkan: MIME asli => ekstensi yang KITA tentukan sendiri
 const UPLOAD_ALLOWED = [
     'image/jpeg' => 'jpg',
-    'image/png'  => 'png',
+    'image/png' => 'png',
     'image/webp' => 'webp',
 ];
 
-/**
- * Validasi + simpan foto dari $_FILES['xxx'].
- * Mengembalikan [nama_file_atau_null, pesan_error_atau_null].
- *  - tidak ada file dipilih -> [null, null] (foto itu opsional)
- *  - sukses                 -> ['a1b2...jpg', null]
- *  - gagal                  -> [null, 'pesan error']
- */
 function handleImageUpload(array $file): array
 {
     // 1. Tidak ada file dipilih? Bukan error.
@@ -46,7 +39,7 @@ function handleImageUpload(array $file): array
 
     // 5. Cek tipe dari ISI file (bukan dari nama atau $file['type'] yang bisa dipalsukan)
     $finfo = new finfo(FILEINFO_MIME_TYPE);
-    $mime  = $finfo->file($file['tmp_name']);
+    $mime = $finfo->file($file['tmp_name']);
     if (!isset(UPLOAD_ALLOWED[$mime])) {
         return [null, 'Format foto harus JPG, PNG, atau WebP.'];
     }
@@ -73,8 +66,9 @@ function handleImageUpload(array $file): array
 // Hapus file foto lama dari folder uploads (aman terhadap nama aneh).
 function deleteUploadedImage(?string $name): void
 {
-    if (!$name) return;
-    $name = basename($name);                       // buang path, cegah ../
+    if (!$name)
+        return;
+    $name = basename($name);
     $path = UPLOAD_DIR . $name;
     if (is_file($path)) {
         unlink($path);
