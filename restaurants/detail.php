@@ -64,7 +64,22 @@ include __DIR__ . '/../includes/header.php';
         <p class="text-gray-700"><?= nl2br(e($r['description'])) ?></p>
       <?php endif; ?>
 
-      <!-- Peta Leaflet (Nominatim) akan dipasang di sini -->
+      <?php if ($r['latitude'] !== null && $r['longitude'] !== null): ?>
+        <h2 class="mt-4 font-semibold">Lokasi</h2>
+        <div id="map-view" class="mt-2 h-64 rounded border z-0"
+          data-lat="<?= e($r['latitude']) ?>" data-lng="<?= e($r['longitude']) ?>" data-name="<?= e($r['name']) ?>"></div>
+        <a href="https://www.openstreetmap.org/?mlat=<?= urlencode($r['latitude']) ?>&amp;mlon=<?= urlencode($r['longitude']) ?>#map=17/<?= urlencode($r['latitude']) ?>/<?= urlencode($r['longitude']) ?>"
+          target="_blank" rel="noopener noreferrer" class="mt-1 inline-block text-sm text-orange-600 hover:underline">
+          Buka di OpenStreetMap
+        </a>
+
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+        <script src="<?= BASE_URL ?>/assets/js/map.js"></script>
+        <script>FoodieMap.view(document.getElementById('map-view'));</script>
+      <?php endif; ?>
 
       <div class="mt-6 flex flex-wrap gap-3 text-sm">
         <a href="<?= BASE_URL ?>/menus/index.php?restaurant_id=<?= (int) $r['id'] ?>"
