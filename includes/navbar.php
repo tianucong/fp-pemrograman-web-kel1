@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/auth.php'; // csrf_field() untuk tombol logout
 $loggedIn = !empty($_SESSION['user_id']);
 $role     = $_SESSION['role'] ?? 'user';
 ?>
@@ -12,8 +13,10 @@ $role     = $_SESSION['role'] ?? 'user';
           <span class="px-2 py-0.5 rounded bg-orange-100 text-orange-700 text-xs">Admin</span>
         <?php endif; ?>
         <span class="text-gray-500"><?= htmlspecialchars($_SESSION['name'] ?? 'User') ?></span>
-        <a href="<?= BASE_URL ?>/auth/logout.php"
-           class="px-3 py-1.5 rounded bg-gray-800 text-white hover:bg-gray-700">Logout</a>
+        <form method="post" action="<?= BASE_URL ?>/auth/logout.php" class="inline">
+          <?= csrf_field() ?>
+          <button class="px-3 py-1.5 rounded bg-gray-800 text-white hover:bg-gray-700">Logout</button>
+        </form>
       <?php else: ?>
         <a href="<?= BASE_URL ?>/auth/login.php" class="hover:text-orange-600">Login</a>
         <a href="<?= BASE_URL ?>/auth/register.php"
