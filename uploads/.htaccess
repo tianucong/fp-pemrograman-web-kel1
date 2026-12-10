@@ -1,0 +1,4 @@
+# Folder ini hanya untuk gambar. Matikan eksekusi script di sini.
+php_flag engine off
+RemoveHandler .php .phtml .php3 .php5 .phar
+Options -ExecCGI -Indexes

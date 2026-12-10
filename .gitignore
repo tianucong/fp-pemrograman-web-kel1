@@ -1,6 +1,7 @@
 # Foto upload (folder tetap ada lewat .gitkeep)
 uploads/*
 !uploads/.gitkeep
+!uploads/.htaccess
 
 # Lain-lain
 .env
