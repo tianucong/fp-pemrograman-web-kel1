@@ -3,6 +3,7 @@
 
 const UPLOAD_DIR      = __DIR__ . '/../uploads/';
 const UPLOAD_MAX_SIZE = 2 * 1024 * 1024; // 2 MB
+const UPLOAD_MAX_PIXELS = 6000;          // sisi terpanjang maksimal (cegah gambar raksasa yang menghabiskan memori)
 
 // Tipe yang diizinkan: MIME asli => ekstensi yang KITA tentukan sendiri
 const UPLOAD_ALLOWED = [
@@ -51,8 +52,12 @@ function handleImageUpload(array $file): array
     }
 
     // 6. Pastikan isinya memang gambar yang bisa dibaca
-    if (@getimagesize($file['tmp_name']) === false) {
+    $info = @getimagesize($file['tmp_name']);
+    if ($info === false || ($info['mime'] ?? '') !== $mime) {
         return [null, 'File bukan gambar yang valid.'];
+    }
+    if ($info[0] < 1 || $info[1] < 1 || $info[0] > UPLOAD_MAX_PIXELS || $info[1] > UPLOAD_MAX_PIXELS) {
+        return [null, 'Dimensi foto terlalu besar (maksimal ' . UPLOAD_MAX_PIXELS . ' piksel).'];
     }
 
     // 7. Nama file acak + ekstensi dari tabel di atas (nama asli dari user dibuang)

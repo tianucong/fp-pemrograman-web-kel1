@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config/database.php';        // menyediakan $pdo
 require_once __DIR__ . '/../includes/auth_session.php';  // session + helpers (e, redirect)
 require_once __DIR__ . '/../includes/restaurant_helpers.php';
+require_once __DIR__ . '/../includes/upload_helpers.php';
 if (file_exists(__DIR__ . '/../includes/auth.php')) require_once __DIR__ . '/../includes/auth.php';
 
 // Menghapus HANYA boleh lewat POST (tombol di form), tidak boleh lewat link biasa (GET).
@@ -27,7 +28,7 @@ if (!$id) {
     exit('Restoran tidak valid.');
 }
 
-$stmt = $pdo->prepare('SELECT id, user_id, name FROM restaurants WHERE id = ?');
+$stmt = $pdo->prepare('SELECT id, user_id, name, image_path FROM restaurants WHERE id = ?');
 $stmt->execute([$id]);
 $restaurant = $stmt->fetch();
 if (!$restaurant) {
@@ -41,11 +42,20 @@ if (!canEditRestaurant((int) $restaurant['user_id'])) {
     exit('Kamu tidak punya akses untuk menghapus restoran ini.');
 }
 
+// Catat dulu nama file foto menu restoran ini (barisnya akan ikut terhapus oleh CASCADE)
+$stmt = $pdo->prepare('SELECT image_path FROM menus WHERE restaurant_id = ? AND image_path IS NOT NULL');
+$stmt->execute([$restaurant['id']]);
+$menuImages = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
 // Menu, review, dan favorit restoran ini ikut terhapus otomatis (ON DELETE CASCADE di database)
 $stmt = $pdo->prepare('DELETE FROM restaurants WHERE id = ?');
 $stmt->execute([$restaurant['id']]);
 
-// TODO (langkah upload foto): hapus juga file fotonya dari folder uploads/
+// Baris sudah terhapus -> sekarang hapus file fotonya dari folder uploads/ (supaya tidak jadi sampah)
+deleteUploadedImage($restaurant['image_path']);
+foreach ($menuImages as $img) {
+    deleteUploadedImage($img);
+}
 
 $_SESSION['flash'] = 'Restoran "' . $restaurant['name'] . '" dihapus.';
 redirect('/restaurants/index.php');
