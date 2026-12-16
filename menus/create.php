@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/../config/database.php';      // menyediakan $pdo
 require_once __DIR__ . '/../includes/menu_helpers.php';
+require_once __DIR__ . '/../includes/auth.php';           // session + csrf_verify()/csrf_field()
+require_once __DIR__ . '/../includes/upload_helpers.php'; // handleImageUpload()
 if (session_status() === PHP_SESSION_NONE) session_start();
 
 if (empty($_SESSION['user_id'])) {
@@ -19,7 +21,7 @@ $errors = [];
 $old = ['name' => '', 'description' => '', 'price_idr' => '', 'is_available' => 1];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (function_exists('csrf_verify') && !csrf_verify()) {
+    if (!csrf_verify()) {
         http_response_code(419);
         exit('Token CSRF tidak valid.');
     }
@@ -27,15 +29,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     [$data, $errors] = validateMenuInput($_POST);
     $old = $_POST + ['is_available' => 0];
 
+    // Foto (opsional): dicek setelah data teks valid
+    $imageName = null;
     if (!$errors) {
-        $stmt = $pdo->prepare(
-            'INSERT INTO menus (restaurant_id, name, description, price_idr, is_available)
-             VALUES (?, ?, ?, ?, ?)'
-        );
-        $stmt->execute([
-            $restaurant['id'], $data['name'], $data['description'],
-            $data['price_idr'], $data['is_available'],
-        ]);
+        [$imageName, $imageError] = handleImageUpload($_FILES['image'] ?? []);
+        if ($imageError) $errors['image'] = $imageError;
+    }
+
+    if (!$errors) {
+        try {
+            $stmt = $pdo->prepare(
+                'INSERT INTO menus (restaurant_id, name, description, price_idr, image_path, is_available)
+                 VALUES (?, ?, ?, ?, ?, ?)'
+            );
+            $stmt->execute([
+                $restaurant['id'], $data['name'], $data['description'],
+                $data['price_idr'], $imageName, $data['is_available'],
+            ]);
+        } catch (Throwable $e) {
+            deleteUploadedImage($imageName);   // simpan gagal -> jangan tinggalkan file yatim
+            throw $e;
+        }
 
         $_SESSION['flash'] = 'Menu berhasil ditambahkan.';
         header('Location: ' . BASE_URL . '/menus/index.php?restaurant_id=' . $restaurant['id']);
@@ -53,7 +67,7 @@ include __DIR__ . '/../includes/header.php';
   <h1 class="mt-2 text-2xl font-bold">Tambah Menu</h1>
   <p class="text-sm text-gray-500 mb-6"><?= htmlspecialchars($restaurant['name']) ?></p>
 
-  <form method="post" class="bg-white border rounded-lg shadow-sm p-6 space-y-5" novalidate>
+  <form method="post" enctype="multipart/form-data" class="bg-white border rounded-lg shadow-sm p-6 space-y-5" novalidate>
     <input type="hidden" name="restaurant_id" value="<?= (int) $restaurant['id'] ?>">
     <?php if (function_exists('csrf_field')) echo csrf_field(); ?>
 
@@ -86,6 +100,16 @@ include __DIR__ . '/../includes/header.php';
                     <?= isset($errors['price_idr']) ? 'border-red-400' : '' ?>">
       <?php if (isset($errors['price_idr'])): ?>
         <p class="mt-1 text-sm text-red-600"><?= $errors['price_idr'] ?></p>
+      <?php endif; ?>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium mb-1" for="image">Foto (opsional)</label>
+      <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp"
+             class="w-full text-sm <?= isset($errors['image']) ? 'text-red-600' : '' ?>">
+      <p class="mt-1 text-xs text-gray-500">JPG, PNG, atau WebP. Maksimal 2 MB.</p>
+      <?php if (isset($errors['image'])): ?>
+        <p class="mt-1 text-sm text-red-600"><?= htmlspecialchars($errors['image']) ?></p>
       <?php endif; ?>
     </div>
 

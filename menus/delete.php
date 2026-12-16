@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/menu_helpers.php';
+require_once __DIR__ . '/../includes/auth.php';           // session + csrf_verify()
+require_once __DIR__ . '/../includes/upload_helpers.php'; // deleteUploadedImage()
 if (session_status() === PHP_SESSION_NONE) session_start();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -14,7 +16,7 @@ if (empty($_SESSION['user_id'])) {
     exit;
 }
 
-if (function_exists('csrf_verify') && !csrf_verify()) {
+if (!csrf_verify()) {
     http_response_code(419);
     exit('Token CSRF tidak valid.');
 }
@@ -28,6 +30,7 @@ if (!$menu) {
 
 $stmt = $pdo->prepare('DELETE FROM menus WHERE id = ?');
 $stmt->execute([$menu['id']]);
+deleteUploadedImage($menu['image_path']);   // baris sudah terhapus -> buang file fotonya
 
 $_SESSION['flash'] = 'Menu "' . $menu['name'] . '" dihapus.';
 header('Location: ' . BASE_URL . '/menus/index.php?restaurant_id=' . $menu['restaurant_id']);
