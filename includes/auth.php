@@ -1,6 +1,7 @@
 <?php
 
-if (session_status() === PHP_SESSION_NONE) session_start();
+// Sesi dimulai lewat auth_session.php (cookie HttpOnly + SameSite=Lax) supaya sama di semua halaman.
+require_once __DIR__ . '/auth_session.php';
 
 function is_logged() {
     return !empty($_SESSION['user_id']);
