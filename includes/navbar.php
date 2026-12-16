@@ -8,8 +8,11 @@ $role     = $_SESSION['role'] ?? 'user';
     <a href="<?= BASE_URL ?>/index.php" class="text-xl font-bold text-orange-600">FoodieHub</a>
     <div class="flex items-center gap-4 text-sm">
       <a href="<?= BASE_URL ?>/restaurants/index.php" class="hover:text-orange-600">Restoran</a>
+      <a href="<?= BASE_URL ?>/reviews/recommendations.php" class="hover:text-orange-600">Rekomendasi</a>
       <?php if ($loggedIn): ?>
+        <a href="<?= BASE_URL ?>/reviews/favorites.php" class="hover:text-orange-600">Favorit</a>
         <?php if ($role === 'admin'): ?>
+          <a href="<?= BASE_URL ?>/categories/index.php" class="hover:text-orange-600">Kategori</a>
           <span class="px-2 py-0.5 rounded bg-orange-100 text-orange-700 text-xs">Admin</span>
         <?php endif; ?>
         <span class="text-gray-500"><?= htmlspecialchars($_SESSION['name'] ?? 'User') ?></span>
