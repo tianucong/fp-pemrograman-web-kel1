@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/menu_helpers.php';
 require_once __DIR__ . '/../includes/api_helpers.php';
+require_once __DIR__ . '/../includes/upload_helpers.php';
 
 set_exception_handler(function ($e) {
     error_log((string) $e);
@@ -30,6 +31,7 @@ function menuToArray(array $m): array
         'name'          => $m['name'],
         'description'   => $m['description'],
         'price_idr'     => (int) $m['price_idr'],
+        'image_url'     => $m['image_path'] ? BASE_URL . '/uploads/' . $m['image_path'] : null,
         'is_available'  => (bool) $m['is_available'],
         'created_at'    => $m['created_at'],
     ];
@@ -125,8 +127,10 @@ switch ($method) {
 
     case 'DELETE':
         if (!$id) apiRespond(400, ['error' => 'Parameter id wajib diisi.']);
-        if (!findManageableMenu($pdo, $id)) apiRespond(404, ['error' => 'Menu tidak ditemukan.']);
+        $menu = findManageableMenu($pdo, $id);
+        if (!$menu) apiRespond(404, ['error' => 'Menu tidak ditemukan.']);
 
         $pdo->prepare('DELETE FROM menus WHERE id = ?')->execute([$id]);
+        deleteUploadedImage($menu['image_path']);
         apiRespond(204);
 }

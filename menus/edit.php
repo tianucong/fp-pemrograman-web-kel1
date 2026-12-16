@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/menu_helpers.php';
+require_once __DIR__ . '/../includes/auth.php';           // session + csrf_verify()/csrf_field()
+require_once __DIR__ . '/../includes/upload_helpers.php'; // handleImageUpload()
 if (session_status() === PHP_SESSION_NONE) session_start();
 
 if (empty($_SESSION['user_id'])) {
@@ -19,7 +21,7 @@ $errors = [];
 $old = $menu;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (function_exists('csrf_verify') && !csrf_verify()) {
+    if (!csrf_verify()) {
         http_response_code(419);
         exit('Token CSRF tidak valid.');
     }
@@ -28,16 +30,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     [$data, $errors] = validateMenuInput($_POST);
     $old = array_merge($menu, $_POST, ['is_available' => $data['is_available']]);
 
+    // Foto baru (opsional): dicek setelah data teks valid
+    $uploaded = null;
     if (!$errors) {
-        // restaurant_id sengaja TIDAK diubah: menu tidak bisa dipindah ke restoran lain
-        $stmt = $pdo->prepare(
-            'UPDATE menus SET name = ?, description = ?, price_idr = ?, is_available = ?
-             WHERE id = ?'
-        );
-        $stmt->execute([
-            $data['name'], $data['description'], $data['price_idr'],
-            $data['is_available'], $menu['id'],
-        ]);
+        [$uploaded, $imageError] = handleImageUpload($_FILES['image'] ?? []);
+        if ($imageError) $errors['image'] = $imageError;
+    }
+
+    if (!$errors) {
+        // Foto akhir: foto baru > hapus foto > biarkan foto lama
+        $newImage = $menu['image_path'];
+        if ($uploaded) {
+            $newImage = $uploaded;
+        } elseif (!empty($_POST['remove_image'])) {
+            $newImage = null;
+        }
+
+        try {
+            // restaurant_id sengaja TIDAK diubah: menu tidak bisa dipindah ke restoran lain
+            $stmt = $pdo->prepare(
+                'UPDATE menus SET name = ?, description = ?, price_idr = ?, image_path = ?, is_available = ?
+                 WHERE id = ?'
+            );
+            $stmt->execute([
+                $data['name'], $data['description'], $data['price_idr'],
+                $newImage, $data['is_available'], $menu['id'],
+            ]);
+        } catch (Throwable $e) {
+            deleteUploadedImage($uploaded);   // simpan gagal -> buang foto baru
+            throw $e;
+        }
+
+        // Simpan berhasil -> baru hapus file foto lama
+        if ($newImage !== $menu['image_path']) {
+            deleteUploadedImage($menu['image_path']);
+        }
 
         $_SESSION['flash'] = 'Menu berhasil diperbarui.';
         header('Location: ' . BASE_URL . '/menus/index.php?restaurant_id=' . $menu['restaurant_id']);
@@ -55,7 +82,7 @@ include __DIR__ . '/../includes/header.php';
   <h1 class="mt-2 text-2xl font-bold">Edit Menu</h1>
   <p class="text-sm text-gray-500 mb-6"><?= htmlspecialchars($menu['restaurant_name']) ?></p>
 
-  <form method="post" class="bg-white border rounded-lg shadow-sm p-6 space-y-5" novalidate>
+  <form method="post" enctype="multipart/form-data" class="bg-white border rounded-lg shadow-sm p-6 space-y-5" novalidate>
     <input type="hidden" name="id" value="<?= (int) $menu['id'] ?>">
     <?php if (function_exists('csrf_field')) echo csrf_field(); ?>
 
@@ -88,6 +115,28 @@ include __DIR__ . '/../includes/header.php';
                     <?= isset($errors['price_idr']) ? 'border-red-400' : '' ?>">
       <?php if (isset($errors['price_idr'])): ?>
         <p class="mt-1 text-sm text-red-600"><?= $errors['price_idr'] ?></p>
+      <?php endif; ?>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium mb-1" for="image">Foto</label>
+      <?php if ($menu['image_path']): ?>
+        <div class="mb-3">
+          <img src="<?= BASE_URL ?>/uploads/<?= htmlspecialchars($menu['image_path']) ?>" alt="Foto saat ini"
+               class="h-32 w-auto rounded border object-cover">
+          <label class="mt-2 flex items-center gap-2 text-sm">
+            <input type="checkbox" name="remove_image" value="1">
+            Hapus foto ini
+          </label>
+        </div>
+      <?php endif; ?>
+      <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp"
+             class="w-full text-sm <?= isset($errors['image']) ? 'text-red-600' : '' ?>">
+      <p class="mt-1 text-xs text-gray-500">
+        <?= $menu['image_path'] ? 'Pilih file baru untuk mengganti foto. ' : '' ?>JPG, PNG, atau WebP. Maksimal 2 MB.
+      </p>
+      <?php if (isset($errors['image'])): ?>
+        <p class="mt-1 text-sm text-red-600"><?= htmlspecialchars($errors['image']) ?></p>
       <?php endif; ?>
     </div>
 
