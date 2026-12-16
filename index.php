@@ -14,6 +14,15 @@ $restaurants = $pdo->query(
      LIMIT 6'
 )->fetchAll();
 
+// Rekomendasi: 3 restoran dengan rating rata-rata tertinggi (milik Anggota C: reviews/recommendations.php)
+$top = $pdo->query(
+    'SELECT r.id, r.name, r.address, ROUND(AVG(v.rating), 1) AS average, COUNT(v.id) AS total
+     FROM restaurants r JOIN reviews v ON v.restaurant_id = r.id
+     GROUP BY r.id, r.name, r.address
+     ORDER BY average DESC, total DESC
+     LIMIT 3'
+)->fetchAll();
+
 $loggedIn = !empty($_SESSION['user_id']);
 
 $pageTitle = 'Beranda';
@@ -69,6 +78,24 @@ include __DIR__ . '/includes/header.php';
   <?php endif; ?>
 </section>
 
-<!-- Bagian "Rekomendasi (rating tertinggi)" milik Anggota C bisa dipasang di sini nanti -->
+<!-- Rekomendasi (rating tertinggi) -->
+<?php if ($top): ?>
+<section class="mt-10">
+  <div class="flex items-center justify-between mb-3">
+    <h2 class="text-xl font-semibold">Rekomendasi Rating Tertinggi</h2>
+    <a href="<?= BASE_URL ?>/reviews/recommendations.php" class="text-sm text-orange-600 hover:underline">Lihat semua &rarr;</a>
+  </div>
+  <div class="grid gap-4 sm:grid-cols-3">
+    <?php foreach ($top as $t): ?>
+      <a href="<?= BASE_URL ?>/reviews/reviews.php?restaurant_id=<?= (int) $t['id'] ?>"
+         class="block bg-white border rounded-lg shadow-sm p-4 hover:border-orange-300">
+        <div class="font-semibold"><?= e($t['name']) ?></div>
+        <div class="text-sm text-gray-500"><?= e($t['address']) ?></div>
+        <div class="mt-2 text-sm text-orange-600"><?= e($t['average']) ?> / 5 (<?= (int) $t['total'] ?> review)</div>
+      </a>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>

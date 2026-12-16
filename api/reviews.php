@@ -12,6 +12,7 @@ set_exception_handler(function ($e) {
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store');
 
 $method = $_SERVER['REQUEST_METHOD'];
 if (!in_array($method, ['GET', 'POST', 'PUT', 'DELETE'], true)) {

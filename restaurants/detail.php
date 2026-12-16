@@ -84,6 +84,8 @@ include __DIR__ . '/../includes/header.php';
       <div class="mt-6 flex flex-wrap gap-3 text-sm">
         <a href="<?= BASE_URL ?>/menus/index.php?restaurant_id=<?= (int) $r['id'] ?>"
           class="px-4 py-2 rounded bg-orange-600 text-white hover:bg-orange-500">Lihat Menu</a>
+        <a href="<?= BASE_URL ?>/reviews/reviews.php?restaurant_id=<?= (int) $r['id'] ?>"
+          class="px-4 py-2 rounded border hover:bg-gray-50">Review &amp; Cuaca</a>
 
         <?php if ($canEdit): ?>
           <a href="<?= BASE_URL ?>/restaurants/edit.php?id=<?= (int) $r['id'] ?>"

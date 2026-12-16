@@ -18,6 +18,7 @@
     <div class="mt-4 flex gap-3 text-sm">
       <a href="<?= BASE_URL ?>/restaurants/detail.php?id=<?= (int) $r['id'] ?>" class="text-orange-600 hover:underline">Detail</a>
       <a href="<?= BASE_URL ?>/menus/index.php?restaurant_id=<?= (int) $r['id'] ?>" class="text-orange-600 hover:underline">Menu</a>
+      <a href="<?= BASE_URL ?>/reviews/reviews.php?restaurant_id=<?= (int) $r['id'] ?>" class="text-orange-600 hover:underline">Review</a>
     </div>
   </div>
 </div>

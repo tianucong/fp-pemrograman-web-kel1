@@ -15,12 +15,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id     = (int)($_POST['id'] ?? 0);
 
     if ($action === 'add') {
-        try {
-            $stmt = $pdo->prepare('INSERT INTO favorites (user_id, restaurant_id) VALUES (?, ?)');
-            $stmt->execute([$user_id, (int)($_POST['restaurant_id'] ?? 0)]);
-            $_SESSION['flash'] = 'Ditambahkan ke favorit.';
-        } catch (PDOException $e) {
-            $_SESSION['flash'] = 'Sudah ada di favorit.';
+        $rid = (int)($_POST['restaurant_id'] ?? 0);
+        $stmt = $pdo->prepare('SELECT 1 FROM restaurants WHERE id = ?');
+        $stmt->execute([$rid]);
+        if (!$stmt->fetchColumn()) {
+            $_SESSION['flash'] = 'Restoran tidak ditemukan.';
+        } else {
+            try {
+                $stmt = $pdo->prepare('INSERT INTO favorites (user_id, restaurant_id) VALUES (?, ?)');
+                $stmt->execute([$user_id, $rid]);
+                $_SESSION['flash'] = 'Ditambahkan ke favorit.';
+            } catch (PDOException $e) {
+                if ($e->getCode() !== '23000') throw $e;   // 23000 = UNIQUE (user_id, restaurant_id)
+                $_SESSION['flash'] = 'Sudah ada di favorit.';
+            }
         }
     } elseif ($action === 'note') {
         $note = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 255);
